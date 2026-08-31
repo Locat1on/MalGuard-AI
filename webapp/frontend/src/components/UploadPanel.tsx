@@ -6,13 +6,36 @@ interface UploadPanelProps {
   isAnalyzing: boolean;
 }
 
+const ALLOWED_EXTENSIONS = [".exe", ".dll"];
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
 export function UploadPanel({ onAnalyze, isAnalyzing }: UploadPanelProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function handleFiles(files: FileList | null) {
+    if (isAnalyzing) return;
+
     const file = files?.[0];
-    if (file) onAnalyze(file);
+    if (!file) return;
+
+    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    if (!ALLOWED_EXTENSIONS.includes(extension)) {
+      setErrorMessage("仅支持 Windows PE 可执行文件（.exe / .dll）");
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setErrorMessage("文件过大，建议不要超过 20MB");
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+
+    setErrorMessage(null);
+    onAnalyze(file);
+    if (inputRef.current) inputRef.current.value = "";
   }
 
   return (
@@ -57,9 +80,14 @@ export function UploadPanel({ onAnalyze, isAnalyzing }: UploadPanelProps) {
         )}
       </button>
 
+      {errorMessage && (
+        <p className="mt-3 text-sm font-medium text-red-600">{errorMessage}</p>
+      )}
+
       <input
         ref={inputRef}
         type="file"
+        accept=".exe,.dll"
         className="hidden"
         onChange={(e) => handleFiles(e.target.files)}
       />
